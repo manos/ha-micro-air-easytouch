@@ -256,6 +256,8 @@ class MicroAirEasyTouchConfigFlow(ConfigFlow, domain=DOMAIN):
         """Handle the bluetooth discovery step."""
         await self.async_set_unique_id(discovery_info.address)
         self._abort_if_unique_id_configured()
+        if self._address_is_configured(discovery_info.address):
+            return self.async_abort(reason="already_configured")
         device = MicroAirEasyTouchBluetoothDeviceData(password=None, email=None)
         if not device.supported(discovery_info):
             return self.async_abort(reason="not_supported")
@@ -302,6 +304,8 @@ class MicroAirEasyTouchConfigFlow(ConfigFlow, domain=DOMAIN):
         discovery_info = self._discovery_info
         title = device.title or device.get_device_name() or discovery_info.name
         if user_input is not None:
+            if self._address_is_configured(discovery_info.address):
+                return self.async_abort(reason="already_configured")
             data = {
                 CONF_USERNAME: self._discovered_device._email,
                 CONF_PASSWORD: self._discovered_device._password,
