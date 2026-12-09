@@ -7,8 +7,14 @@ from typing import Final
 
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_ADDRESS, CONF_PASSWORD, CONF_USERNAME, Platform
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import (
+    CONF_ADDRESS,
+    CONF_PASSWORD,
+    CONF_USERNAME,
+    EVENT_HOMEASSISTANT_STOP,
+    Platform,
+)
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
 
 from .const import (
@@ -55,6 +61,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             raise ConfigEntryNotReady(
                 f"Could not connect to Micro-Air cloud: {type(exc).__name__}"
             ) from exc
+
+        async def _async_stop_cloud(_event: Event) -> None:
+            entry_data = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+            if entry_data is not None:
+                entry_data.pop("stop_listener", None)
+            await data.async_stop()
+
+        hass.data[DOMAIN][entry.entry_id]["stop_listener"] = hass.bus.async_listen_once(
+            EVENT_HOMEASSISTANT_STOP, _async_stop_cloud
+        )
     else:
 
         @callback
@@ -78,9 +94,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        data = hass.data[DOMAIN][entry.entry_id]["data"]
+        entry_data = hass.data[DOMAIN].pop(entry.entry_id)
+        if stop_listener := entry_data.pop("stop_listener", None):
+            stop_listener()
+        data = entry_data["data"]
         if isinstance(data, MicroAirEasyTouchCloudDeviceData):
             await data.async_stop()
-        hass.data[DOMAIN].pop(entry.entry_id)
         await async_unregister_services(hass)
     return unload_ok

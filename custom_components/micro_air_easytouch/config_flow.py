@@ -187,6 +187,9 @@ class MicroAirEasyTouchConfigFlow(ConfigFlow, domain=DOMAIN):
             finally:
                 await cloud.async_stop()
 
+            if self._address_is_configured(serial_number):
+                return self.async_abort(reason="already_configured")
+
             if self._reconfigure_entry is not None:
                 return self.async_update_reload_and_abort(
                     self._reconfigure_entry,

@@ -69,7 +69,7 @@ This repository is not yet in the HACS default store, so it needs to be added as
 3. Choose **Micro-Air Cloud** and enter the same email and password you use in the app.
 4. Select the thermostat to add. Accounts with multiple thermostats can repeat setup for each one.
 
-Cloud credentials are stored in the Home Assistant config entry. The integration creates a temporary MQTT certificate when it starts and deletes it when the entry is unloaded; private keys are not saved to disk.
+Cloud credentials are stored in the Home Assistant config entry. The integration creates a temporary MQTT certificate when it starts and deletes it when the entry is unloaded or Home Assistant stops; private keys are not saved to disk.
 
 To switch an existing installation between Bluetooth and cloud, open the integration entry's **Reconfigure** action and choose the new connection type. This replaces the previous connection settings while preserving the config entry and all existing entity IDs, names, automations, and dashboards. Cloud connections are validated before the entry is updated.
 
@@ -113,7 +113,7 @@ Pairs well with an automation that updates location from a `device_tracker` or `
 Use the same email and password you use to log in to the Micro-Air mobile app. There is no separate password for this integration.
 
 **Cloud setup cannot connect or entities become unavailable**
-Verify that Home Assistant has internet access, the thermostat still appears online in the official app, and your network allows outbound connections to Micro-Air's AWS IoT endpoint over MQTT TLS (port 8883). The integration automatically reconnects and requests fresh status after a connection is restored.
+Verify that Home Assistant has internet access, the thermostat still appears online in the official app, and your network allows outbound TLS connections to Micro-Air's AWS IoT endpoint (port 443 when ALPN is available, or port 8883 otherwise). The integration automatically reconnects and requests fresh status after a connection is restored.
 
 **HACS says the repository is invalid**
 Make sure **Integration** is selected as the type when you add the custom repository. This is the most common cause of that error.

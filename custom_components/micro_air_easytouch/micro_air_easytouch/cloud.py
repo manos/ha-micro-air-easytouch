@@ -174,15 +174,18 @@ class MicroAirEasyTouchCloudDeviceData(MicroAirEasyTouchBluetoothDeviceData):
             )
         )
         self._certificate_attached = True
-        self._connection = mqtt_connection_builder.mtls_from_bytes(
-            cert_bytes=self._certificate["certificatePem"].encode(),
-            pri_key_bytes=self._certificate["keyPair"]["PrivateKey"].encode(),
-            endpoint=IOT_ENDPOINT,
-            client_id=f"ha-easytouch-{uuid.uuid4()}",
-            clean_session=True,
-            keep_alive_secs=30,
-            on_connection_interrupted=self._on_connection_interrupted,
-            on_connection_resumed=self._on_connection_resumed,
+        self._connection = await hass.async_add_executor_job(
+            partial(
+                mqtt_connection_builder.mtls_from_bytes,
+                cert_bytes=self._certificate["certificatePem"].encode(),
+                pri_key_bytes=self._certificate["keyPair"]["PrivateKey"].encode(),
+                endpoint=IOT_ENDPOINT,
+                client_id=f"ha-easytouch-{uuid.uuid4()}",
+                clean_session=True,
+                keep_alive_secs=30,
+                on_connection_interrupted=self._on_connection_interrupted,
+                on_connection_resumed=self._on_connection_resumed,
+            )
         )
         await asyncio.wrap_future(self._connection.connect())
         self._connected.set()
@@ -249,10 +252,16 @@ class MicroAirEasyTouchCloudDeviceData(MicroAirEasyTouchBluetoothDeviceData):
 
     async def _resubscribe(self) -> None:
         """Restore the thermostat subscription after reconnection."""
+        if self._stopping or self._connection is None:
+            return
         try:
+            await self._subscribe()
+            if self._stopping or self._connection is None:
+                return
+            self._connected.set()
             async with self.lock:
-                await self._subscribe()
-                self._connected.set()
+                if self._stopping or not self._connected.is_set():
+                    return
                 await self._request_status_locked()
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("Failed to restore MQTT subscription: %s", type(exc).__name__)
@@ -322,8 +331,12 @@ class MicroAirEasyTouchCloudDeviceData(MicroAirEasyTouchBluetoothDeviceData):
         return self.current_state
 
     async def get_available_zones(self, hass, ble_device=None) -> list[int]:
-        """Return zones from a fresh full-device status response."""
-        status = await self.get_zone_status(hass, None, 0)
+        """Return zones from cloud status, reusing recent startup state."""
+        status = await self.get_zone_status(hass, None, 0, max_age=STATUS_TIMEOUT)
+        if status is None:
+            status = self.current_state
+        if not status:
+            return [0]
         return status.get("available_zones", [0])
 
     async def get_zone_status(

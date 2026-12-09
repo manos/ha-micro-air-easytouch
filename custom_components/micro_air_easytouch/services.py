@@ -57,8 +57,9 @@ async def async_register_services(hass: HomeAssistant) -> None:
             )
 
         if config_entry is None:
+            target = address or "the requested device"
             raise HomeAssistantError(
-                f"No MicroAirEasyTouch config entry found for {address or 'the requested device'}"
+                f"No MicroAirEasyTouch config entry found for {target}"
             )
 
         device_data = hass.data[DOMAIN][config_entry.entry_id]["data"]
